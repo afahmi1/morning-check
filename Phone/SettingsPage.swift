@@ -68,8 +68,8 @@ private struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Prompt source").font(palette.sectionFont).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                ForEach(PromptMode.allCases) { mode in
-                    if mode != PromptMode.allCases.first { DayBreakRule(palette: palette).padding(.horizontal, 14) }
+                ForEach(CaptureConfiguration.promptModes) { mode in
+                    if mode != CaptureConfiguration.promptModes.first { DayBreakRule(palette: palette).padding(.horizontal, 14) }
                     Button {
                         busy = true
                         Task { await model.changePromptMode(to: mode); busy = false }
@@ -91,12 +91,24 @@ private struct SettingsPage: View {
                 }
             }
             .dayBreakPanel(palette)
-            Text("Watch sleep is a timing cue, not live wake detection. The iPhone alert needs a Shortcuts automation. Using both still sends at most one check-in per day.")
+            if model.needsSleepActivation {
+                Text("Setup needed. Watch sleep prompts are paused until you activate them. Manual check-in and score entry remain available.")
+                    .font(.footnote).foregroundStyle(palette.muted)
+                    .accessibilityIdentifier("sleep-prompt-activation-status")
+                Button("Set up Watch sleep prompts") {
+                    busy = true
+                    Task { await model.changePromptMode(to: .sleepData); busy = false }
+                }
+                .buttonStyle(DayBreakActionStyle(palette: palette, prominence: .secondary))
+                .disabled(busy)
+                .accessibilityIdentifier("activate-sleep-prompts")
+            }
+            Text("HealthKit sleep data is a timing cue, not live wake detection. No Sleep Score alert or Shortcuts automation is needed for this prompt. A late Watch sync can delay it.")
                 .font(.footnote).foregroundStyle(palette.muted)
             Button("Test Watch notification routing") { Task { await model.sendTestReminder() } }
                 .buttonStyle(DayBreakActionStyle(palette: palette, prominence: .secondary))
             if !model.promptStatus.isEmpty { Text(model.promptStatus).font(.footnote).foregroundStyle(palette.muted) }
-            if model.mode != .off { recentPromptChecks }
+            if model.mode.accepts(.watchSleep) && !model.needsSleepActivation { recentPromptChecks }
         }
     }
 
@@ -127,21 +139,10 @@ private struct SettingsPage: View {
     private var scores: some View {
         VStack(alignment: .leading, spacing: 8) {
             DayBreakRule(palette: palette)
-            Toggle("Save alert scores automatically", isOn: Binding(get: { model.automaticAlertScores }, set: {
-                model.changeAutomaticAlertScores(to: $0)
-            }))
-            .font(.body.weight(.semibold)).frame(minHeight: 44)
-            .accessibilityIdentifier("automatic-alert-scores-setting")
-            Text("Requires the iPhone Shortcuts bridge with Notification Body, Date, Title and App. Matching scores save without typing or confirmation, stay hidden until you rate, and are labeled as alert copies—not independently verified Health readings. Missing or unsupported alerts leave a gap.")
+            Text("Apple Sleep Score").font(palette.sectionFont).accessibilityAddTraits(.isHeader)
+            Text("Apple’s exact Sleep Score is not available through public HealthKit. After rating restedness, enter it on Check-in or select a rated morning in Compare. Screenshot reading is also available. Notification-based score capture is retired; there is no Shortcut to configure. Sleep stages continue to read directly from Health when enabled.")
                 .font(.footnote).foregroundStyle(palette.muted)
-            if model.automaticAlertScores {
-                Text(model.scoreImportMessage).font(.footnote).foregroundStyle(palette.muted)
-                    .accessibilityIdentifier("automatic-score-import-status")
-                if let time = model.lastScoreImportCheck {
-                    Text(time, format: .dateTime.month(.abbreviated).day().hour().minute())
-                        .font(.footnote.monospacedDigit()).foregroundStyle(palette.muted)
-                }
-            }
+                .accessibilityIdentifier("score-source-status")
         }
     }
 
