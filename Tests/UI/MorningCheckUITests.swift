@@ -2,7 +2,45 @@ import XCTest
 
 final class MorningCheckUITests: XCTestCase {
     @MainActor
-    func testAutomaticAlertScoreNeedsRatingButNoConfirmation() {
+    func testPendingSleepActivationIsNotPresentedAsReady() {
+        let app = XCUIApplication()
+        // Technical in-memory configuration fixture; no personal readings or Health access.
+        app.launchArguments = ["-isolated-ui-test", "-pending-sleep-activation-test-fixture"]
+        app.launch()
+        app.buttons["Settings"].tap()
+        let status = app.staticTexts["sleep-prompt-activation-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("prompts are paused"))
+        XCTAssertTrue(app.buttons["activate-sleep-prompts"].exists)
+        XCTAssertFalse(app.buttons["prompt-mode-sleepData"].isSelected)
+        XCTAssertTrue(app.buttons["prompt-mode-off"].isSelected)
+        XCTAssertFalse(app.staticTexts["Last prompt checks"].exists)
+    }
+
+    @MainActor
+    func testManualEntryRemainsAvailableAfterRemovingLegacyAutomaticScore() {
+        let app = XCUIApplication()
+        // Synthetic boundary fixture in an isolated diary; reproduces build 10's hidden-entry bug.
+        app.launchArguments = ["-isolated-ui-test", "-automatic-alert-score-test-fixture"]
+        app.launch()
+        app.buttons["phone-rating-3"].tap()
+        let remove = app.buttons["Remove score"]
+        reveal(remove, in: app)
+        remove.tap()
+        let field = app.textFields["apple-score-field"]
+        reveal(field, in: app)
+        XCTAssertTrue(field.isHittable, "A missing alert or removed score must never disable manual entry")
+        capture("Restored manual score form (synthetic isolated fixture)")
+        field.tap()
+        field.typeText("100")
+        app.buttons["Save score"].tap()
+        XCTAssertTrue(app.staticTexts["confirmed-apple-score"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Typed from Apple Health"].exists)
+        capture("Manual entry restored after legacy automatic score removal (synthetic fixture)")
+    }
+
+    @MainActor
+    func testLegacyAlertScoreKeepsItsSourceAndRatingGate() {
         let app = XCUIApplication()
         // Synthetic boundary value in a disposable in-memory diary; never live Health data.
         app.launchArguments = ["-isolated-ui-test", "-automatic-alert-score-test-fixture"]
@@ -22,26 +60,24 @@ final class MorningCheckUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Copied automatically from Health alert; not independently verified"].exists)
         XCTAssertFalse(app.buttons["Confirm 100"].exists)
         XCTAssertFalse(app.buttons["Save score"].exists)
-        capture("Automatic alert score after rating (synthetic isolated fixture)")
+        capture("Legacy alert score after rating (synthetic isolated fixture)")
         app.buttons["workspace-compare"].tap()
         XCTAssertEqual(app.descendants(matching: .any)["pair-count"].firstMatch.label, "1 morning with a score")
     }
 
     @MainActor
-    func testAutomaticAlertSettingStartsOffAndCanBeEnabled() {
+    func testSettingsExplainExactScoreLimitWithoutNotificationConfiguration() {
         let app = XCUIApplication()
         app.launchArguments = ["-isolated-ui-test"]
         app.launch()
         app.buttons["Settings"].tap()
-        let setting = app.switches["automatic-alert-scores-setting"]
-        reveal(setting, in: app)
-        XCTAssertTrue(setting.isHittable)
-        XCTAssertEqual(setting.value as? String, "0")
-        setting.tap()
-        XCTAssertEqual(setting.value as? String, "1")
-        let status = app.staticTexts["automatic-score-import-status"]
+        XCTAssertFalse(app.switches["automatic-alert-scores-setting"].exists)
+        let status = app.staticTexts["score-source-status"]
         reveal(status, in: app)
         XCTAssertTrue(status.exists)
+        XCTAssertTrue(status.label.contains("not available through public HealthKit"))
+        XCTAssertTrue(status.label.contains("Notification-based score capture is retired"))
+        capture("Score source settings without notification configuration")
     }
 
     @MainActor
@@ -175,15 +211,17 @@ final class MorningCheckUITests: XCTestCase {
     }
 
     @MainActor
-    func testPromptSettingsOfferEitherTrigger() {
+    func testPromptSettingsUseHealthSleepDataWithoutAlertDependency() {
         let app = XCUIApplication()
         app.launchArguments = ["-isolated-ui-test"]
         app.launch()
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.staticTexts["Prompt source"].waitForExistence(timeout: 5))
-        let option = app.buttons["prompt-mode-either"]
+        XCTAssertFalse(app.buttons["prompt-mode-either"].exists)
+        XCTAssertFalse(app.buttons["prompt-mode-appleAlert"].exists)
+        let option = app.buttons["prompt-mode-sleepData"]
         XCTAssertTrue(option.waitForExistence(timeout: 3))
-        XCTAssertEqual(option.label, "Watch sleep or iPhone alert")
+        XCTAssertEqual(option.label, "When Watch sleep data arrives")
         let stages = app.switches["log-wake-stage-setting"]
         reveal(stages, in: app)
         XCTAssertTrue(stages.isHittable)

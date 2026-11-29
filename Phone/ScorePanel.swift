@@ -33,11 +33,8 @@ struct ScorePanel: View {
                         .font(.subheadline.weight(.medium)).foregroundStyle(palette.destructive)
                         .frame(minHeight: 44, alignment: .leading)
                 } else {
-                    Text(model.automaticAlertScores
-                         ? "Waiting for a matching Health alert. A supported score saves automatically, without typing or confirmation."
-                         : "Apple Health doesn’t share the exact score with DayBreak. Enter the score for \(day), or read it from a screenshot.")
+                    Text("Apple doesn’t expose its exact Sleep Score to other apps through HealthKit. Enter the number shown in Health for \(day), or read a screenshot. No notification or Shortcut is required.")
                         .font(.subheadline).foregroundStyle(palette.muted)
-                    if !model.automaticAlertScores {
                     if let candidate = proposed ?? row?.candidate {
                         suggestion(candidate)
                     }
@@ -65,7 +62,6 @@ struct ScorePanel: View {
                     }
                     .buttonStyle(DayBreakActionStyle(palette: palette, prominence: .secondary))
                     .disabled(scanning)
-                    }
                     if !feedback.isEmpty { Text(feedback).font(.footnote).foregroundStyle(palette.muted) }
                 }
             }

@@ -53,6 +53,8 @@ final class PhoneModel: NSObject, ObservableObject {
     static let shared = PhoneModel()
     @Published private(set) var disk = PhoneDisk()
     @Published private(set) var mode: PromptMode
+    @Published private(set) var needsSleepActivation: Bool
+
     @Published private(set) var appearance: DayBreakAppearance
     @Published private(set) var promptStatus = ""
     @Published private(set) var promptChecks = PromptChecks()
@@ -60,9 +62,7 @@ final class PhoneModel: NSObject, ObservableObject {
     @Published private(set) var storageError: String?
     @Published private(set) var showCheckIn = 0
     @Published private(set) var wakeStagesEnabled: Bool
-    @Published private(set) var automaticAlertScores: Bool
-    @Published private(set) var scoreImportMessage = "No alert import checked yet."
-    @Published private(set) var lastScoreImportCheck: Date?
+
     @Published private(set) var stageAccessInProgress = false
     @Published private(set) var stageAccessMessage: String?
     @Published private(set) var stageReads: [String: StageReadState] = [:]
@@ -76,6 +76,7 @@ final class PhoneModel: NSObject, ObservableObject {
     private var promptCheckJournal = PromptCheckJournal()
     private var started = false
     private var changingMode = false
+    private var promptConfiguration = UUID()
     private var queuedInSession: String?
     private var sendingPromptDays = Set<String>()
     private var evaluatingSleep = false
@@ -99,15 +100,19 @@ final class PhoneModel: NSObject, ObservableObject {
         file = isolated ? nil : LocalFile(name: "phone.json")
         appearanceDefaults = isolated ? testDefaults : .standard
         appearance = DayBreakAppearance.load(from: appearanceDefaults)
-        mode = isolated ? .off : PromptMode(rawValue: UserDefaults.standard.string(forKey: "morningPromptMode") ?? "") ?? .off
+        mode = isolated ? .off : CaptureConfiguration.retireNotificationCapture(in: .standard)
+        needsSleepActivation = isolated ? false : CaptureConfiguration.needsSleepActivation(in: .standard)
         stageTestFixture = useStageFixture
         wakeStagesEnabled = isolated ? useStageFixture : UserDefaults.standard.bool(forKey: "logWakeStage")
-        automaticAlertScores = !isolated && UserDefaults.standard.bool(forKey: "automaticAlertScores")
-        if !isolated {
-            scoreImportMessage = UserDefaults.standard.string(forKey: "lastAlertImportOutcome") ?? "No alert import checked yet."
-            lastScoreImportCheck = UserDefaults.standard.object(forKey: "lastAlertImportCheck") as? Date
-        }
+
         super.init()
+        #if DEBUG
+        if isolated, ProcessInfo.processInfo.arguments.contains("-pending-sleep-activation-test-fixture") {
+            // Technical in-memory configuration fixture only; no diary or Health readings.
+            mode = .off
+            needsSleepActivation = true
+        }
+        #endif
     }
 
     func start() {
@@ -131,8 +136,7 @@ final class PhoneModel: NSObject, ObservableObject {
         #endif
         #if DEBUG
         if file == nil, ProcessInfo.processInfo.arguments.contains("-automatic-alert-score-test-fixture") {
-            // Synthetic domain-boundary fixture in the isolated in-memory diary only.
-            automaticAlertScores = true
+            // Legacy automatic-score boundary fixture, in the isolated in-memory diary only.
             if let score = Score(100, source: .automaticNotification) {
                 _ = disk.diary.importAutomatically(score, on: WakeDay.key(.now))
             }
@@ -147,6 +151,14 @@ final class PhoneModel: NSObject, ObservableObject {
             WCSession.default.delegate = self
             WCSession.default.activate()
         }
+        updateSleepObserver()
+    }
+
+    private func requireSleepActivation() {
+        mode = .off
+        needsSleepActivation = true
+        UserDefaults.standard.set(PromptMode.off.rawValue, forKey: "morningPromptMode")
+        CaptureConfiguration.requireSleepActivation(in: .standard)
         updateSleepObserver()
     }
 
@@ -188,46 +200,41 @@ final class PhoneModel: NSObject, ObservableObject {
     }
 
     func changePromptMode(to next: PromptMode) async {
+        guard CaptureConfiguration.promptModes.contains(next) else { return }
         guard file != nil, !changingMode else { return }
         changingMode = true
+        promptConfiguration = UUID()
         defer { changingMode = false }
-        do {
-            if next != .off {
-                guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
-                    promptStatus = "Notifications are off. You can still rate from the Watch app."; return
-                }
-                if next.accepts(.watchSleep) {
-                    guard signal.isAvailable else { promptStatus = "Health data is unavailable on this device."; return }
-                    try await signal.authorize()
-                }
-            }
-            if next == .off {
-                UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
-                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
-            }
-            mode = next
-            UserDefaults.standard.set(next.rawValue, forKey: "morningPromptMode")
+        if next == .off {
+            mode = .off
+            needsSleepActivation = false
+            CaptureConfiguration.completePromptSelection(.off, in: .standard)
+            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            UNUserNotificationCenter.current().removeAllDeliveredNotifications()
             updateSleepObserver()
-            if !next.accepts(.watchSleep) { try? await signal.disableDelivery() }
-            switch next {
-            case .off: promptStatus = "Automatic prompts off."
-            case .appleAlert: promptStatus = "Waiting for the iPhone Shortcuts automation."
-            case .sleepData, .either:
-                do {
-                    try await signal.enableDelivery()
-                    promptStatus = next == .either
-                        ? "The iPhone alert also needs a Shortcuts automation."
-                        : "Watch sleep is checked when Health makes it available."
-                } catch {
-                    promptStatus = "Couldn't register for background sleep updates. Try reselecting this mode."
-                }
-                await evaluateSleep()
+            try? await signal.disableDelivery()
+            promptStatus = "Automatic prompts off."
+            return
+        }
+        requireSleepActivation()
+        do {
+            guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
+                promptStatus = "Notifications are off. Watch sleep prompts remain paused; allow notifications and use Set up Watch sleep prompts to retry."; return
             }
-        } catch { promptStatus = "Couldn’t enable that trigger. Check permissions or keep ratings manual." }
+            guard signal.isAvailable else { promptStatus = "Health data is unavailable on this device. Watch sleep prompts remain paused."; return }
+            try await signal.authorize()
+            try await signal.enableDelivery()
+            mode = next
+            needsSleepActivation = false
+            CaptureConfiguration.completePromptSelection(next, in: .standard)
+            updateSleepObserver()
+            promptStatus = "Background sleep updates registered. Sleep read access is managed in Health; registration doesn’t confirm access."
+            await evaluateSleep()
+        } catch { promptStatus = "Couldn’t enable Watch sleep prompts. Use Set up Watch sleep prompts to retry, check permissions, or select Manual only." }
     }
 
     private func updateSleepObserver() {
-        guard mode.accepts(.watchSleep) || wakeStagesEnabled else { signal.stop(); return }
+        guard (mode.accepts(.watchSleep) && !needsSleepActivation) || wakeStagesEnabled else { signal.stop(); return }
         signal.start { [weak self] failure in
             guard let self else { return }
             if let failure {
@@ -242,7 +249,7 @@ final class PhoneModel: NSObject, ObservableObject {
     }
 
     func evaluateSleep() async {
-        guard file != nil, mode.accepts(.watchSleep) else { return }
+        guard file != nil, mode.accepts(.watchSleep), !needsSleepActivation else { return }
         if evaluatingSleep { recheckSleep = true; return }
         evaluatingSleep = true
         defer { evaluatingSleep = false }
@@ -255,101 +262,20 @@ final class PhoneModel: NSObject, ObservableObject {
                 return
             }
             let eraseCutoff = disk.discardedThrough
+            let configuration = promptConfiguration
             let reading = await signal.readRecentNight(now: now)
             // A stale result must not discard a new unlock or observer event.
-            guard eraseCutoff == disk.discardedThrough, blocked(.watchSleep, day: day) == nil else { continue }
+            guard configuration == promptConfiguration, eraseCutoff == disk.discardedThrough,
+                  blocked(.watchSleep, day: day) == nil else { continue }
             let outcome: PromptOutcome
             switch reading {
             case .session(let end) where WakeDay.key(end) == day:
-                outcome = await notify(on: day, from: .watchSleep, signalAt: end, eraseCutoff: eraseCutoff)
+                outcome = await notify(on: day, from: .watchSleep, signalAt: end, eraseCutoff: eraseCutoff, configuration: configuration)
             case .session: outcome = .sleepNotReady
             case .notReady(let reason): outcome = reason
             }
-            if eraseCutoff == disk.discardedThrough { recordCheck(outcome, for: .watchSleep) }
+            if configuration == promptConfiguration, eraseCutoff == disk.discardedThrough { recordCheck(outcome, for: .watchSleep) }
         } while recheckSleep
-    }
-
-    func acceptAlertText(_ text: String?, at deliveryDate: Date?, title: String? = nil, sourceApp: String? = nil) async -> String {
-        start()
-        if !mayWrite { loadDiary() }
-        let now = Date.now
-        // Explicit Shortcuts input can stage a score without opt-in to alert prompts.
-        let scoreStatus: String?
-        if automaticAlertScores {
-            scoreStatus = importAutomaticScore(text, title: title, sourceApp: sourceApp, at: deliveryDate, now: now)
-        } else {
-            scoreStatus = stageAlertScore(text, at: deliveryDate, now: now)
-        }
-        guard mode.accepts(.appleAlert) else {
-            return scoreStatus ?? "No score text was passed. Select an iPhone alert prompt option to use this action for reminders."
-        }
-        let capture = scoreStatus ?? "No score text was passed by Shortcuts."
-        let signalAt = deliveryDate ?? now
-        guard let day = PromptPolicy.eligibleDay(for: .appleAlert, signalAt: signalAt, now: now) else {
-            recordCheck(.stale, for: .appleAlert)
-            return "\(PromptOutcome.stale.description) \(capture)"
-        }
-        let eraseCutoff = disk.discardedThrough
-        let outcome = await notify(on: day, from: .appleAlert, signalAt: signalAt, eraseCutoff: eraseCutoff)
-        guard eraseCutoff == disk.discardedThrough else { return outcome.description }
-        recordCheck(outcome, for: .appleAlert)
-        return "\(outcome.description) \(capture)"
-    }
-
-    func changeAutomaticAlertScores(to enabled: Bool) {
-        automaticAlertScores = enabled
-        if file != nil { UserDefaults.standard.set(enabled, forKey: "automaticAlertScores") }
-    }
-
-    private func importAutomaticScore(_ text: String?, title: String?, sourceApp: String?, at deliveryDate: Date?, now: Date) -> String {
-        let message: String
-        switch AutomaticScoreInput.evaluate(text: text, title: title, sourceApp: sourceApp, receivedAt: deliveryDate, now: now) {
-        case .sourceMismatch: message = "No score saved: the automation must pass the Health app and a recognized Sleep Score title."
-        case .missingTimestamp: message = "No score saved: the alert’s original date was not supplied."
-        case .stale: message = "No score saved: the alert is not recent and from today."
-        case .noScore: message = "No score saved: no single supported score matched the alert title."
-        case .score(let score, let day):
-            guard file != nil, mayWrite else { return recordScoreImport("No score saved: the local log is unavailable.", at: now) }
-            if let cutoff = disk.discardedThrough, let deliveryDate, deliveryDate <= cutoff {
-                return recordScoreImport("No score saved: the alert predates the log erase.", at: now)
-            }
-            var next = disk
-            guard next.diary.importAutomatically(score, on: day) else {
-                return recordScoreImport("No score replaced: this morning already has a score, candidate, or removed-score marker.", at: now)
-            }
-            message = save(next) ? "Score copied automatically from Health alert. No confirmation needed."
-                : "Couldn’t save the automatic score locally."
-        }
-        return recordScoreImport(message, at: now)
-    }
-
-    private func recordScoreImport(_ message: String, at time: Date) -> String {
-        // Only fixed technical outcomes and check time; never score values or alert text.
-        scoreImportMessage = message
-        lastScoreImportCheck = time
-        if file != nil {
-            UserDefaults.standard.set(message, forKey: "lastAlertImportOutcome")
-            UserDefaults.standard.set(time, forKey: "lastAlertImportCheck")
-        }
-        return message
-    }
-
-    private func stageAlertScore(_ text: String?, at deliveryDate: Date?, now: Date) -> String? {
-        switch AlertScoreInput.evaluate(text: text, receivedAt: deliveryDate, now: now) {
-        case .noText: return nil
-        case .noTimestamp: return "No score was saved: Shortcuts didn’t pass the alert’s original receipt time."
-        case .stale: return "No score was saved: the alert is outside today’s import window."
-        case .noUnambiguousScore: return "No score was saved: the alert didn’t contain one clear Sleep Score."
-        case .candidate(let score, let day):
-            guard file != nil, mayWrite else { return "No score was saved: the local log is unavailable." }
-            if let cutoff = disk.discardedThrough, let deliveryDate, deliveryDate <= cutoff {
-                return "No score was saved: the alert predates the log erase."
-            }
-            if disk.diary[day]?.score != nil { return "A confirmed score is already saved for that day." }
-            var next = disk
-            guard next.diary.stage(score, on: day) else { return "A score is already waiting for review for that day." }
-            return save(next) ? "Score candidate ready to review after rating." : "Couldn’t save the score candidate locally."
-        }
     }
 
     func sendTestReminder() async {
@@ -370,7 +296,8 @@ final class PhoneModel: NSObject, ObservableObject {
     }
 
     private func blocked(_ source: PromptSource, day: String, now: Date = .now) -> PromptOutcome? {
-        PromptPolicy.blocked(source, mode: mode, day: day, currentDay: WakeDay.key(now),
+        if source == .watchSleep, needsSleepActivation { return .off }
+        return PromptPolicy.blocked(source, mode: mode, day: day, currentDay: WakeDay.key(now),
                              alreadyRated: disk.diary[day]?.rating != nil,
                              lastQueuedDay: queuedInSession == day ? day : disk.lastPromptDay, storageAvailable: mayWrite,
                              unresolvedDay: sendingPromptDays.contains(day) ? nil : disk.pendingPromptDay,
@@ -395,10 +322,10 @@ final class PhoneModel: NSObject, ObservableObject {
         promptChecks = promptCheckJournal.checks
     }
 
-    private func notify(on day: String, from source: PromptSource, signalAt: Date, eraseCutoff: Date?) async -> PromptOutcome {
+    private func notify(on day: String, from source: PromptSource, signalAt: Date, eraseCutoff: Date?, configuration: UUID) async -> PromptOutcome {
         let revalidate: @MainActor @Sendable () -> PromptOutcome? = {
             let now = Date.now
-            guard eraseCutoff == self.disk.discardedThrough,
+            guard configuration == self.promptConfiguration, eraseCutoff == self.disk.discardedThrough,
                   PromptPolicy.eligibleDay(for: source, signalAt: signalAt, now: now) == day else { return .stale }
             return self.blocked(source, day: day, now: now)
         }
