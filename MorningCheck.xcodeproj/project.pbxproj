@@ -18,6 +18,7 @@
 		35CAA5C2DC1AD6B4BC51CB6B /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A69DAAC7577B3990894934D /* Shortcut.swift */; };
 		39359F85A463A3742F2963E1 /* DayBreakDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5621BBFE67DF44514441012 /* DayBreakDesign.swift */; };
 		5DD427F222EF38A88C488805 /* MorningCheckCore in Frameworks */ = {isa = PBXBuildFile; productRef = D606BABDA6351E29174BC0F5 /* MorningCheckCore */; };
+		62D50409CE5A350EF11B9614 /* DBSleepSummaryBuilder.m in Sources */ = {isa = PBXBuildFile; fileRef = 969B3AD281E8B3C05E13EF3B /* DBSleepSummaryBuilder.m */; };
 		643252FC40F7F6AD4ED6EA6F /* SleepSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87A22A0F1CBBD791DA38F1B /* SleepSignal.swift */; };
 		66CEC6267EBE1FFD1DBCFA15 /* MorningCheckWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DCD3763A0EF985B6DA933F20 /* MorningCheckWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8055D334007359656626A035 /* PromptStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C594B35ABE1BCCEFFC390764 /* PromptStyle.swift */; };
@@ -30,6 +31,7 @@
 		B8D7C4A4422450362B62303B /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 890066CFEF2DAC50D67E447C /* PhoneApp.swift */; };
 		BE245716569BCD84AB54A6B8 /* Thermocline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F4B23E61B7F2D5CBCD5D449 /* Thermocline.swift */; };
 		C470BEA2BB824DE96DA3BEDD /* ComparePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75BA23D27B5111CFE3EFB44 /* ComparePage.swift */; };
+		CB02FDBB9D86F6CA34BB043E /* AppleScoreEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD161B10880B5571409AD68 /* AppleScoreEngine.swift */; };
 		DBB09C79A8DAFC34848867EB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F97C6F8FFE92742EB3889F44 /* Assets.xcassets */; };
 		DC5C3E6DABB15871714CDCBB /* DayBreakAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF3124DFA797B011850A624 /* DayBreakAppearance.swift */; };
 		E92EF7D6EE9A0A577351A0E4 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2D74028E602350206AB563 /* SettingsPage.swift */; };
@@ -83,8 +85,12 @@
 		73CC28158286D70E587E0545 /* DayBreakBrand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayBreakBrand.swift; sourceTree = "<group>"; };
 		7CDE5323F5B4FC8A314F9E8C /* MorningCheckUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningCheckUITests.swift; sourceTree = "<group>"; };
 		890066CFEF2DAC50D67E447C /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
+		8EC095FA78F311735D246302 /* DayBreak-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "DayBreak-Bridging-Header.h"; sourceTree = "<group>"; };
+		969B3AD281E8B3C05E13EF3B /* DBSleepSummaryBuilder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = DBSleepSummaryBuilder.m; sourceTree = "<group>"; };
+		ABD161B10880B5571409AD68 /* AppleScoreEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleScoreEngine.swift; sourceTree = "<group>"; };
 		AF66120CECBB8838B364597F /* ScorePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScorePanel.swift; sourceTree = "<group>"; };
 		B663D8B5B4EA0EF01D60C6C1 /* MorningCheck.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MorningCheck.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BFD000DEE15A1E1EAEF14458 /* DBSleepSummaryBuilder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DBSleepSummaryBuilder.h; sourceTree = "<group>"; };
 		C594B35ABE1BCCEFFC390764 /* PromptStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptStyle.swift; sourceTree = "<group>"; };
 		C87A22A0F1CBBD791DA38F1B /* SleepSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepSignal.swift; sourceTree = "<group>"; };
 		CDF3124DFA797B011850A624 /* DayBreakAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayBreakAppearance.swift; sourceTree = "<group>"; };
@@ -163,6 +169,17 @@
 			path = Tests/UI;
 			sourceTree = "<group>";
 		};
+		795DB9FB323ED53D7A9F251F /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				ABD161B10880B5571409AD68 /* AppleScoreEngine.swift */,
+				8EC095FA78F311735D246302 /* DayBreak-Bridging-Header.h */,
+				BFD000DEE15A1E1EAEF14458 /* DBSleepSummaryBuilder.h */,
+				969B3AD281E8B3C05E13EF3B /* DBSleepSummaryBuilder.m */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
 		A30DC427E73FAE9764E5CF2D /* Shared */ = {
 			isa = PBXGroup;
 			children = (
@@ -189,6 +206,7 @@
 				0A69DAAC7577B3990894934D /* Shortcut.swift */,
 				C87A22A0F1CBBD791DA38F1B /* SleepSignal.swift */,
 				2422F4DC631FF94565BF25F8 /* WakeStagePanel.swift */,
+				795DB9FB323ED53D7A9F251F /* Engine */,
 			);
 			path = Phone;
 			sourceTree = "<group>";
@@ -327,7 +345,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				24C2D3FC02A8871D1C315F45 /* AppearancePage.swift in Sources */,
+				CB02FDBB9D86F6CA34BB043E /* AppleScoreEngine.swift in Sources */,
 				C470BEA2BB824DE96DA3BEDD /* ComparePage.swift in Sources */,
+				62D50409CE5A350EF11B9614 /* DBSleepSummaryBuilder.m in Sources */,
 				850D520C668A23EB09622D34 /* DayBreakAppearance.swift in Sources */,
 				845EAFEBEDB33D09A4771FC9 /* DayBreakBrand.swift in Sources */,
 				9E013455541823D3C2FCC014 /* DayBreakDesign.swift in Sources */,
@@ -381,13 +401,17 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Phone.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/Vendor/ApplePrivate/Frameworks";
 				INFOPLIST_FILE = "Config/Phone-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) -weak_framework SleepHealth";
 				PRODUCT_BUNDLE_IDENTIFIER = local.bacta.morningcheck;
 				SDKROOT = iphoneos;
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/Vendor/ApplePrivate $(SRCROOT)/Vendor/ApplePrivate/DBPrivateObjC";
+				SWIFT_OBJC_BRIDGING_HEADER = "Phone/Engine/DayBreak-Bridging-Header.h";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -443,7 +467,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -519,7 +543,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -557,13 +581,17 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Phone.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/Vendor/ApplePrivate/Frameworks";
 				INFOPLIST_FILE = "Config/Phone-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) -weak_framework SleepHealth";
 				PRODUCT_BUNDLE_IDENTIFIER = local.bacta.morningcheck;
 				SDKROOT = iphoneos;
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(SRCROOT)/Vendor/ApplePrivate $(SRCROOT)/Vendor/ApplePrivate/DBPrivateObjC";
+				SWIFT_OBJC_BRIDGING_HEADER = "Phone/Engine/DayBreak-Bridging-Header.h";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;

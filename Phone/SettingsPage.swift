@@ -140,9 +140,19 @@ private struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 8) {
             DayBreakRule(palette: palette)
             Text("Apple Sleep Score").font(palette.sectionFont).accessibilityAddTraits(.isHeader)
-            Text("Apple’s exact Sleep Score is not available through public HealthKit. After rating restedness, enter it on Check-in or select a rated morning in Compare. Screenshot reading is also available. Notification-based score capture is retired; there is no Shortcut to configure. Sleep stages continue to read directly from Health when enabled.")
+            Toggle("Calculate automatically", isOn: Binding(get: { model.automaticScoresEnabled }, set: { enabled in
+                Task { await model.changeAutomaticScores(to: enabled) }
+            }))
+            .font(.body.weight(.semibold)).frame(minHeight: 44)
+            .disabled(model.stageAccessInProgress)
+            .accessibilityIdentifier("automatic-score-setting")
+            Text("Apple gives other apps no way to read the Sleep Score it shows. DayBreak instead reads your Watch’s sleep stages from Health and runs the Sleep Score calculation built into iOS on this iPhone. The result stays hidden until you rate the morning and is labelled as calculated. It can differ from Health if Apple changes its method or the two see different data. You can always remove it and enter the number from Health, or read a screenshot.")
                 .font(.footnote).foregroundStyle(palette.muted)
                 .accessibilityIdentifier("score-source-status")
+            if !model.automaticScoreStatus.isEmpty {
+                Text(model.automaticScoreStatus).font(.footnote).foregroundStyle(palette.muted)
+                    .accessibilityIdentifier("automatic-score-status")
+            }
         }
     }
 

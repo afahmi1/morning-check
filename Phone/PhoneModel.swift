@@ -66,6 +66,8 @@ final class PhoneModel: NSObject, ObservableObject {
     @Published private(set) var stageAccessInProgress = false
     @Published private(set) var stageAccessMessage: String?
     @Published private(set) var stageReads: [String: StageReadState] = [:]
+    @Published private(set) var automaticScoresEnabled: Bool
+    @Published private(set) var automaticScoreStatus = ""
 
     private let file: LocalFile<PhoneDisk>?
     private let stageTestFixture: Bool
@@ -85,6 +87,8 @@ final class PhoneModel: NSObject, ObservableObject {
     private var stageConfiguration = UUID()
     private var readingStageDays = Set<String>()
     private var retryStageDays = Set<String>()
+    private var refreshingScores = false
+    private var recheckScores = false
 
     override private init() {
         #if DEBUG
@@ -104,6 +108,7 @@ final class PhoneModel: NSObject, ObservableObject {
         needsSleepActivation = isolated ? false : CaptureConfiguration.needsSleepActivation(in: .standard)
         stageTestFixture = useStageFixture
         wakeStagesEnabled = isolated ? useStageFixture : UserDefaults.standard.bool(forKey: "logWakeStage")
+        automaticScoresEnabled = isolated ? false : UserDefaults.standard.object(forKey: Self.automaticScoreKey) as? Bool ?? true
 
         super.init()
         #if DEBUG
@@ -142,6 +147,14 @@ final class PhoneModel: NSObject, ObservableObject {
             }
         }
         #endif
+        #if DEBUG
+        if file == nil, ProcessInfo.processInfo.arguments.contains("-engine-score-test-fixture") {
+            // Synthetic boundary value in the isolated in-memory diary only; no Health reading and no engine call.
+            if let score = Score(100, source: .appleEngine) {
+                _ = disk.diary.importComputed(score, on: WakeDay.key(.now))
+            }
+        }
+        #endif
         guard file != nil else { return }
         syncPromptChecks()
         let center = UNUserNotificationCenter.current()
@@ -152,6 +165,15 @@ final class PhoneModel: NSObject, ObservableObject {
             WCSession.default.activate()
         }
         updateSleepObserver()
+        if needsSleepScores {
+            // Registration is kept by iOS; repeating it at launch is the documented pattern.
+            Task { try? await signal.enableDelivery() }
+        } else if automaticScoresEnabled {
+            automaticScoreStatus = Self.engineMissing
+        }
+        if ProcessInfo.processInfo.arguments.contains("-engine-self-check") {
+            Task { await writeEngineSelfCheck() }
+        }
     }
 
     private func requireSleepActivation() {
@@ -179,6 +201,7 @@ final class PhoneModel: NSObject, ObservableObject {
         if promptChecksUnavailable { syncPromptChecks() }
         await evaluateSleep()
         await refreshRecentWakeStages()
+        await refreshAutomaticScores()
     }
 
     func changeAppearance(to next: DayBreakAppearance) {
@@ -212,7 +235,7 @@ final class PhoneModel: NSObject, ObservableObject {
             UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
             UNUserNotificationCenter.current().removeAllDeliveredNotifications()
             updateSleepObserver()
-            try? await signal.disableDelivery()
+            if !needsSleepScores { try? await signal.disableDelivery() }
             promptStatus = "Automatic prompts off."
             return
         }
@@ -234,7 +257,7 @@ final class PhoneModel: NSObject, ObservableObject {
     }
 
     private func updateSleepObserver() {
-        guard (mode.accepts(.watchSleep) && !needsSleepActivation) || wakeStagesEnabled else { signal.stop(); return }
+        guard (mode.accepts(.watchSleep) && !needsSleepActivation) || wakeStagesEnabled || needsSleepScores else { signal.stop(); return }
         signal.start { [weak self] failure in
             guard let self else { return }
             if let failure {
@@ -244,6 +267,7 @@ final class PhoneModel: NSObject, ObservableObject {
             } else {
                 await self.evaluateSleep()
                 await self.refreshRecentWakeStages()
+                await self.refreshAutomaticScores()
             }
         }
     }
@@ -440,7 +464,174 @@ final class PhoneModel: NSObject, ObservableObject {
     }
 }
 
+struct EngineSelfCheck: Codable {
+    struct Day: Codable {
+        let day: String
+        let calculated: Int?
+        let components: [String: Int]?
+        let saved: Int?
+        let savedSource: String?
+    }
+
+    var generatedAt = Date.now
+    var build = ""
+    var system = ""
+    var engineAvailable = false
+    var missingSymbols: [String] = []
+    var summarySurface = false
+    var algorithmVersion: Int?
+    var reading = ""
+    var sampleCount = 0
+    var lastSampleEnd: Date?
+    var days: [Day] = []
+}
+
 extension PhoneModel {
+    static let automaticScoreKey = "automaticSleepScore"
+    private static let engineScoredDays = 14
+    private static let engineLookbackDays = 30
+    private static let engineMissing = "This iOS version doesn’t include the Sleep Score code DayBreak uses. Type the score or read a screenshot instead."
+    private static let enginePaused = "Automatic calculation is paused after an unexpected failure. It retries after the next DayBreak or iOS update. Type the score or read a screenshot instead."
+    private static var engineStamp: String {
+        "\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")|\(ProcessInfo.processInfo.operatingSystemVersionString)"
+    }
+
+    /// Runs the iOS scoring code behind the failure guard. Nil means the calculation is paused.
+    private func guardedScores(samples: [SleepSampleRecord], through now: Date, scoredDays: Int, zone: TimeZone = .current) -> [AppleScoreEngine.Result]? {
+        guard EngineGuard.begin(in: .standard, stamp: Self.engineStamp) else { return nil }
+        defer { EngineGuard.finish(in: .standard) }
+        return AppleScoreEngine.scores(samples: samples, through: now, scoredDays: scoredDays, zone: zone)
+    }
+
+    /// The observer and background delivery are needed for calculated scores.
+    var needsSleepScores: Bool { file != nil && automaticScoresEnabled && AppleScoreEngine.isAvailable }
+    var automaticScoresSupported: Bool { AppleScoreEngine.isAvailable }
+
+    func changeAutomaticScores(to enabled: Bool) async {
+        guard file != nil, enabled != automaticScoresEnabled, !stageAccessInProgress else { return }
+        if enabled {
+            guard AppleScoreEngine.isAvailable else { automaticScoreStatus = Self.engineMissing; return }
+            guard signal.isAvailable else { automaticScoreStatus = "Health data is unavailable on this device."; return }
+            stageAccessInProgress = true
+            defer { stageAccessInProgress = false }
+            do {
+                try await signal.authorize()
+                try await signal.enableDelivery()
+            } catch { automaticScoreStatus = "Couldn’t request access. Check DayBreak’s Sleep access in Health."; return }
+        }
+        automaticScoresEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.automaticScoreKey)
+        updateSleepObserver()
+        if enabled { await refreshAutomaticScores() }
+        else {
+            automaticScoreStatus = ""
+            if !mode.accepts(.watchSleep) || needsSleepActivation { try? await signal.disableDelivery() }
+        }
+    }
+
+    /// Calculates Sleep Scores from saved Watch sleep stages and stores them without showing them:
+    /// the score panel appears only after the morning has a restedness rating.
+    func refreshAutomaticScores() async {
+        guard needsSleepScores else { return }
+        if refreshingScores { recheckScores = true; return }
+        refreshingScores = true
+        defer { refreshingScores = false }
+        repeat {
+            recheckScores = false
+            guard mayWrite else { return }
+            let now = Date.now
+            let cutoff = disk.discardedThrough
+            let reading = await signal.readEngineSamples(now: now, days: Self.engineLookbackDays)
+            guard needsSleepScores, cutoff == disk.discardedThrough else { continue }
+            switch reading {
+            case .unavailable(.healthLocked):
+                automaticScoreStatus = "Waiting for the iPhone to be unlocked to read last night’s sleep stages."
+            case .unavailable:
+                automaticScoreStatus = "Couldn’t read sleep stages from Health. DayBreak will retry."
+            case .samples(let samples):
+                let today = WakeDay.key(now)
+                let erasedThrough = cutoff.map { WakeDay.key($0) }
+                guard let results = guardedScores(samples: samples, through: now, scoredDays: Self.engineScoredDays) else {
+                    automaticScoreStatus = Self.enginePaused
+                    return
+                }
+                var next = disk
+                var changed = false
+                for result in results {
+                    if let erasedThrough, result.day <= erasedThrough { continue }
+                    // Today is filled as soon as the night is readable; earlier days only when already rated.
+                    guard result.day == today || next.diary[result.day]?.rating != nil,
+                          let score = Score(result.total, source: .appleEngine) else { continue }
+                    if next.diary.importComputed(score, on: result.day) { changed = true }
+                }
+                if changed, !save(next) { automaticScoreStatus = "Couldn’t save the calculated score. DayBreak will retry."; return }
+                writeEngineReceipt(reading: "ok", samples: samples, results: results)
+                if results.contains(where: { $0.day == today }) {
+                    automaticScoreStatus = "Today’s score is calculated. It appears after you rate the morning."
+                } else if samples.isEmpty {
+                    automaticScoreStatus = "No Apple Watch sleep stages are readable. Check DayBreak’s Sleep access in Health."
+                } else {
+                    automaticScoreStatus = "Waiting for last night’s sleep stages from your Watch."
+                }
+            }
+        } while recheckScores
+    }
+
+    /// A small local record of the last calculation, beside any scores already saved in the log,
+    /// so the calculation can be checked against numbers typed from Health. Stays in DayBreak's storage.
+    private func writeEngineReceipt(reading: String, samples: [SleepSampleRecord], results: [AppleScoreEngine.Result]) {
+        var report = EngineSelfCheck()
+        let info = Bundle.main.infoDictionary
+        report.build = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        report.system = ProcessInfo.processInfo.operatingSystemVersionString
+        report.engineAvailable = AppleScoreEngine.isAvailable
+        report.missingSymbols = AppleScoreEngine.missingSymbols
+        report.summarySurface = DBSleepSummarySurfaceAvailable()
+        report.algorithmVersion = AppleScoreEngine.algorithmVersion
+        report.reading = reading
+        report.sampleCount = samples.count
+        report.lastSampleEnd = samples.map(\.end).max()
+        let calculated = Dictionary(results.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
+        let days = Set(calculated.keys).union(disk.diary.rows.filter { $0.score != nil }.map(\.id))
+        report.days = days.sorted().map { day in
+            let saved = disk.diary[day]?.score
+            return EngineSelfCheck.Day(day: day, calculated: calculated[day]?.total, components: calculated[day]?.components,
+                                       saved: saved?.value, savedSource: saved?.source.rawValue)
+        }
+        try? LocalFile<EngineSelfCheck>(name: "engine-self-check.json").save(report)
+    }
+
+    /// Development launch (`-engine-self-check`): writes the record even when Health can't be read,
+    /// so a locked iPhone or a missing engine is visible. Changes nothing in the log.
+    func writeEngineSelfCheck() async {
+        var now = Date.now
+        var zone = TimeZone.current
+        var reading = SleepSignal.EngineReading.unavailable(.healthUnavailable)
+        var replayed = false
+        #if DEBUG
+        // Simulator-only replay of a samples file, so the app's own engine path can be checked without Health.
+        struct Replay: Decodable { let now: Double; let zone: String; let samples: [[Double]] }
+        if let path = ProcessInfo.processInfo.environment["DAYBREAK_ENGINE_REPLAY"],
+           let replay = try? JSONDecoder().decode(Replay.self, from: Data(contentsOf: URL(fileURLWithPath: path))) {
+            now = Date(timeIntervalSince1970: replay.now)
+            zone = TimeZone(identifier: replay.zone) ?? .current
+            reading = .samples(replay.samples.filter { $0.count == 3 }.map {
+                SleepSampleRecord(start: Date(timeIntervalSince1970: $0[0]), end: Date(timeIntervalSince1970: $0[1]), category: Int($0[2]))
+            })
+            replayed = true
+        }
+        #endif
+        if !replayed { reading = await signal.readEngineSamples(now: now, days: Self.engineLookbackDays) }
+        switch reading {
+        case .unavailable(let reason): writeEngineReceipt(reading: "unavailable: \(reason)", samples: [], results: [])
+        case .samples(let samples):
+            guard let results = guardedScores(samples: samples, through: now, scoredDays: replayed ? 28 : Self.engineScoredDays, zone: zone) else {
+                writeEngineReceipt(reading: "paused", samples: samples, results: []); return
+            }
+            writeEngineReceipt(reading: replayed ? "replay" : "ok", samples: samples, results: results)
+        }
+    }
+
     func changeWakeStageLogging(to enabled: Bool) async {
         guard file != nil, enabled != wakeStagesEnabled, !stageAccessInProgress else { return }
         stageAccessMessage = nil

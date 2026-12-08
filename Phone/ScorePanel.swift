@@ -33,8 +33,11 @@ struct ScorePanel: View {
                         .font(.subheadline.weight(.medium)).foregroundStyle(palette.destructive)
                         .frame(minHeight: 44, alignment: .leading)
                 } else {
-                    Text("Apple doesn’t expose its exact Sleep Score to other apps through HealthKit. Enter the number shown in Health for \(day), or read a screenshot. No notification or Shortcut is required.")
+                    Text(model.needsSleepScores
+                         ? "DayBreak calculates this automatically once your Watch’s sleep stages for \(day) reach this iPhone. Nothing has arrived yet. You can also enter the number shown in Health, or read a screenshot."
+                         : "Apple doesn’t expose its exact Sleep Score to other apps through HealthKit. Enter the number shown in Health for \(day), or read a screenshot. No notification or Shortcut is required.")
                         .font(.subheadline).foregroundStyle(palette.muted)
+                        .accessibilityIdentifier("score-entry-note")
                     if let candidate = proposed ?? row?.candidate {
                         suggestion(candidate)
                     }
