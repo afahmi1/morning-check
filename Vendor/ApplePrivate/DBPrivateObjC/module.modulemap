@@ -1,0 +1,4 @@
+module DBPrivateObjC {
+  header "DBPrivateObjC.h"
+  export *
+}

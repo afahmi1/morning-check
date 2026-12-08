@@ -50,6 +50,8 @@ public struct Rating: Codable, Equatable, Sendable {
 
 public enum ScoreSource: String, Codable, Sendable {
     case manual, screenshot, notification, automaticNotification
+    /// Calculated on the iPhone by the Sleep Score code that ships in iOS, from Health sleep stages.
+    case appleEngine
 
     public var label: String {
         switch self {
@@ -57,6 +59,7 @@ public enum ScoreSource: String, Codable, Sendable {
         case .screenshot: "Read from screenshot, confirmed by you"
         case .notification: "Read from alert text, confirmed by you"
         case .automaticNotification: "Copied automatically from Health alert; not independently verified"
+        case .appleEngine: "Calculated automatically on this iPhone with iOS’s Sleep Score code, from your Watch sleep stages"
         }
     }
 }
@@ -130,6 +133,22 @@ public struct Diary: Codable, Equatable, Sendable {
         guard score.isValid, score.source == .automaticNotification else { return false }
         var row = byDay[day] ?? Morning(id: day)
         guard row.score == nil, row.candidate == nil, row.automaticScoreDismissed != true else { return false }
+        row.score = score
+        byDay[day] = row
+        return true
+    }
+
+    /// A score DayBreak calculated itself. It fills an empty morning or replaces its own earlier
+    /// calculation when the night's data changes. It never replaces a number the user entered,
+    /// and stays away from a morning whose score the user removed.
+    @discardableResult
+    public mutating func importComputed(_ score: Score, on day: String) -> Bool {
+        guard score.isValid, score.source == .appleEngine else { return false }
+        var row = byDay[day] ?? Morning(id: day)
+        guard row.candidate == nil, row.automaticScoreDismissed != true else { return false }
+        if let existing = row.score {
+            guard existing.source == .appleEngine, existing.value != score.value else { return false }
+        }
         row.score = score
         byDay[day] = row
         return true

@@ -66,18 +66,53 @@ final class MorningCheckUITests: XCTestCase {
     }
 
     @MainActor
-    func testSettingsExplainExactScoreLimitWithoutNotificationConfiguration() {
+    func testSettingsExplainCalculatedScoreAndItsLimit() {
         let app = XCUIApplication()
         app.launchArguments = ["-isolated-ui-test"]
         app.launch()
         app.buttons["Settings"].tap()
         XCTAssertFalse(app.switches["automatic-alert-scores-setting"].exists)
+        let toggle = app.switches["automatic-score-setting"]
+        reveal(toggle, in: app)
+        XCTAssertTrue(toggle.exists)
         let status = app.staticTexts["score-source-status"]
         reveal(status, in: app)
         XCTAssertTrue(status.exists)
-        XCTAssertTrue(status.label.contains("not available through public HealthKit"))
-        XCTAssertTrue(status.label.contains("Notification-based score capture is retired"))
-        capture("Score source settings without notification configuration")
+        XCTAssertTrue(status.label.contains("no way to read the Sleep Score it shows"))
+        XCTAssertTrue(status.label.contains("labelled as calculated"))
+        XCTAssertTrue(status.label.contains("can differ from Health"))
+        XCTAssertFalse(status.label.localizedCaseInsensitiveContains("shortcut"))
+        capture("Calculated score settings")
+    }
+
+    @MainActor
+    func testCalculatedScoreStaysHiddenUntilRatingAndKeepsItsLabel() {
+        let app = XCUIApplication()
+        // Synthetic boundary value in a disposable in-memory diary; never live Health data or a real engine result.
+        app.launchArguments = ["-isolated-ui-test", "-engine-score-test-fixture"]
+        app.launch()
+        XCTAssertTrue(app.buttons["phone-rating-3"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["confirmed-apple-score"].exists)
+        XCTAssertFalse(app.textFields["apple-score-field"].exists)
+        app.buttons["workspace-compare"].tap()
+        XCTAssertFalse(app.staticTexts["confirmed-apple-score"].exists)
+        XCTAssertEqual(app.descendants(matching: .any)["pair-count"].firstMatch.label, "0 mornings with a score")
+        app.buttons["workspace-checkIn"].tap()
+        app.buttons["phone-rating-3"].tap()
+        let score = app.staticTexts["confirmed-apple-score"]
+        reveal(score, in: app)
+        XCTAssertTrue(score.waitForExistence(timeout: 5))
+        XCTAssertEqual(score.label, "100 of 100")
+        XCTAssertTrue(app.staticTexts["Calculated automatically on this iPhone with iOS’s Sleep Score code, from your Watch sleep stages"].exists)
+        XCTAssertFalse(app.buttons["Save score"].exists)
+        capture("Calculated score after rating (synthetic isolated fixture)")
+        let remove = app.buttons["Remove score"]
+        reveal(remove, in: app)
+        remove.tap()
+        let field = app.textFields["apple-score-field"]
+        reveal(field, in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Typing the number from Health stays available")
+        XCTAssertFalse(app.staticTexts["confirmed-apple-score"].exists)
     }
 
     @MainActor

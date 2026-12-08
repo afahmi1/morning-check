@@ -7,7 +7,7 @@ settings:
   base:
     SWIFT_VERSION: '5.0'
     MARKETING_VERSION: '0.1.0'
-    CURRENT_PROJECT_VERSION: '11'
+    CURRENT_PROJECT_VERSION: '12'
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 packages:
   MorningCheckCore:
@@ -28,6 +28,11 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: '1'
         CODE_SIGN_ENTITLEMENTS: Config/Phone.entitlements
+        # Automatic Sleep Score: name-only stubs for the iOS scoring code, weak-linked and checked at run time.
+        SWIFT_OBJC_BRIDGING_HEADER: Phone/Engine/DayBreak-Bridging-Header.h
+        SWIFT_INCLUDE_PATHS: $(inherited) $(SRCROOT)/Vendor/ApplePrivate $(SRCROOT)/Vendor/ApplePrivate/DBPrivateObjC
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor/ApplePrivate/Frameworks
+        OTHER_LDFLAGS: $(inherited) -weak_framework SleepHealth
     entitlements:
       path: Config/Phone.entitlements
       properties:

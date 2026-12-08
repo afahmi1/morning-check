@@ -1,0 +1,9 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64-ios, arm64-ios-simulator, x86_64-ios-simulator ]
+install-name:    '/System/Library/PrivateFrameworks/SleepHealth.framework/SleepHealth'
+current-version: 1
+exports:
+  - targets:         [ arm64-ios, arm64-ios-simulator, x86_64-ios-simulator ]
+    symbols:         [ '_$s11SleepHealth0A15ScoreDaySummaryV12morningIndex0B3Kit0dG0Vvg', '_$s11SleepHealth0A15ScoreDaySummaryV5scoreAA0aC0VSgvg', '_$s11SleepHealth0A15ScoreDaySummaryVMa', '_$s11SleepHealth0A15ScoreDaySummaryVMn', '_$s11SleepHealth0A21ScoreAlgorithmVersionO7currentACvgZ', '_$s11SleepHealth0A21ScoreAlgorithmVersionO8rawValueSivg', '_$s11SleepHealth0A21ScoreAlgorithmVersionOMa', '_$s11SleepHealth0A22ScoreMetricsDaySummaryV05usualA28StartTimeBaselineDaysDefaultSivgZ', '_$s11SleepHealth0A25ScoreDaySummaryEnumeratorV12makeIterators03AnyH0VyAA0acdE0VGyF', '_$s11SleepHealth0A25ScoreDaySummaryEnumeratorVMn', '_$s11SleepHealth0A25ScoreDaySummaryEnumeratorV_16algorithmVersion17gregorianCalendar12baselineDaysACyxGx_AA0ac9AlgorithmH0O10Foundation0J0VSitcfC', '_$s11SleepHealth0A5ScoreV03remA14DurationPointsSivg', '_$s11SleepHealth0A5ScoreV04deepA14DurationPointsSivg', '_$s11SleepHealth0A5ScoreV11totalPointsSivg', '_$s11SleepHealth0A5ScoreV19awakeDurationPointsSivg', '_$s11SleepHealth0A5ScoreV19sleepDurationPointsSivg', '_$s11SleepHealth0A5ScoreV23awakeInterruptionPointsSivg', '_$s11SleepHealth0A5ScoreV27sleepStartPunctualityPointsSivg', '_$s11SleepHealth0A5ScoreVMa', '_$s11SleepHealth0A5ScoreVMn' ]
+...

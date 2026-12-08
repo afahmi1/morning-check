@@ -1,0 +1,41 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+// swift-module-flags: -target arm64-apple-ios18.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -module-name SleepHealth
+// Hand-written declarations of the few iOS symbols DayBreak calls. No Apple code is included.
+// Every symbol is weak-linked and checked at run time (Phone/Engine/AppleScoreEngine.swift).
+import Foundation
+import Swift
+import HealthKitSPI
+@available(iOS 18.0, *)
+public enum SleepScoreAlgorithmVersion {
+  case initial
+  case durationHill
+  case continuityCheck
+  case scoreLevelBoundaryShifts
+  public static var current: SleepHealth.SleepScoreAlgorithmVersion { get }
+  public var rawValue: Swift.Int { get }
+}
+@available(iOS 18.0, *)
+public struct SleepScore {
+  public var totalPoints: Swift.Int { get }
+  public var sleepDurationPoints: Swift.Int { get }
+  public var deepSleepDurationPoints: Swift.Int { get }
+  public var remSleepDurationPoints: Swift.Int { get }
+  public var sleepStartPunctualityPoints: Swift.Int { get }
+  public var awakeInterruptionPoints: Swift.Int { get }
+  public var awakeDurationPoints: Swift.Int { get }
+}
+@available(iOS 18.0, *)
+public struct SleepScoreDaySummary {
+  public var score: SleepHealth.SleepScore? { get }
+  public var morningIndex: HealthKitSPI.DayIndex { get }
+}
+@available(iOS 18.0, *)
+public struct SleepScoreMetricsDaySummary {
+  public static var usualSleepStartTimeBaselineDaysDefault: Swift.Int { get }
+}
+@available(iOS 18.0, *)
+public struct SleepScoreDaySummaryEnumerator<Base> where Base : Swift.Sequence, Base.Element == HealthKitSPI.SleepDaySummary {
+  public init(_ base: Base, algorithmVersion: SleepHealth.SleepScoreAlgorithmVersion, gregorianCalendar: Foundation.Calendar, baselineDays: Swift.Int)
+  public func makeIterator() -> Swift.AnyIterator<SleepHealth.SleepScoreDaySummary>
+}

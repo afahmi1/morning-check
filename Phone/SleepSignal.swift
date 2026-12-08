@@ -15,6 +15,11 @@ final class SleepSignal {
         case unavailable(PromptOutcome)
     }
 
+    enum EngineReading {
+        case samples([SleepSampleRecord])
+        case unavailable(PromptOutcome)
+    }
+
     private let health = HKHealthStore()
     private let type = HKCategoryType(.sleepAnalysis)
     private var observer: HKObserverQuery?
@@ -70,6 +75,33 @@ final class SleepSignal {
         } catch { return .unavailable(Self.readFailure(error)) }
     }
 
+    /// Saved Apple Watch sleep samples (all stages, Awake and In Bed included) for the score calculation.
+    func readEngineSamples(now: Date, days: Int) async -> EngineReading {
+        if let failure = readAvailability() { return .unavailable(failure) }
+        do {
+            let window = HKQuery.predicateForSamples(withStart: now.addingTimeInterval(-Double(days) * 86_400), end: now, options: [])
+            let request = HKSampleQueryDescriptor(
+                predicates: [.categorySample(type: type, predicate: window)],
+                sortDescriptors: [SortDescriptor(\.startDate)]
+            )
+            let samples = try await request.result(for: health)
+            return .samples(samples.compactMap { sample in
+                guard Self.isAppleWatchRecording(sample),
+                      HKCategoryValueSleepAnalysis(rawValue: sample.value) != nil else { return nil }
+                return SleepSampleRecord(start: sample.startDate, end: sample.endDate, category: sample.value)
+            })
+        } catch { return .unavailable(Self.readFailure(error)) }
+    }
+
+    nonisolated private static func isAppleWatchRecording(_ sample: HKCategorySample) -> Bool {
+        guard sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true else { return false }
+        let source = sample.sourceRevision
+        let apple = source.source.bundleIdentifier.hasPrefix("com.apple.")
+        let watch = source.productType?.hasPrefix("Watch") == true ||
+            sample.device?.model?.localizedCaseInsensitiveContains("watch") == true
+        return apple && watch
+    }
+
     private func readAvailability() -> PromptOutcome? {
         guard isAvailable else { return .healthUnavailable }
         guard UIApplication.shared.isProtectedDataAvailable else { return .healthLocked }
@@ -85,12 +117,7 @@ final class SleepSignal {
         )
         let samples = try await request.result(for: health)
         return samples.compactMap { sample in
-            guard sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true else { return nil }
-            let source = sample.sourceRevision
-            let apple = source.source.bundleIdentifier.hasPrefix("com.apple.")
-            let watch = source.productType?.hasPrefix("Watch") == true ||
-                sample.device?.model?.localizedCaseInsensitiveContains("watch") == true
-            guard apple && watch else { return nil }
+            guard Self.isAppleWatchRecording(sample) else { return nil }
             let stage: SleepStage?
             switch HKCategoryValueSleepAnalysis(rawValue: sample.value) {
             case .asleepCore: stage = .core
