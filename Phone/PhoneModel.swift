@@ -126,7 +126,12 @@ final class PhoneModel: NSObject, ObservableObject {
         loadDiary()
         #if DEBUG
         if file == nil, ProcessInfo.processInfo.arguments.contains("-appearance-review-fixture") {
-            let examples: [(Restedness, Int?)] = [(.slightly, 100), (.notAtAll, 94), (.somewhat, 52), (.veryWell, 72), (.well, nil)]
+            // Hypothetical mornings for design review and UI tests, in the isolated in-memory diary only.
+            let examples: [(Restedness, Int?, SleepStage?)] = [
+                (.slightly, 100, .core), (.notAtAll, 94, .core), (.somewhat, 52, .core), (.veryWell, 72, .rem), (.well, nil, .rem),
+                (.somewhat, 81, .core), (.well, 88, .rem), (.somewhat, 64, .deep), (.slightly, 70, .deep), (.well, 90, .core),
+                (.veryWell, 92, .rem), (.somewhat, nil, nil), (.well, 77, nil), (.somewhat, 85, .rem)
+            ]
             var fixture = PhoneDisk()
             for (offset, sample) in examples.enumerated() {
                 let date = Date(timeIntervalSince1970: 1_784_640_000 + Double(offset * 86_400))
@@ -134,6 +139,10 @@ final class PhoneModel: NSObject, ObservableObject {
                 fixture.diary.record(rating)
                 if let value = sample.1, let score = Score(value, source: .manual) {
                     fixture.diary.confirm(score, on: rating.wakeDay)
+                }
+                if let last = sample.2 {
+                    let night = SleepInterval(start: date.addingTimeInterval(-8 * 3600), end: date.addingTimeInterval(-600), stage: last)
+                    if let stage = SleepWindow.wakeStage(in: [night], for: rating) { fixture.diary.attach(stage, to: rating) }
                 }
             }
             disk = fixture

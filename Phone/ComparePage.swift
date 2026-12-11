@@ -149,7 +149,7 @@ struct ComparePage: View {
 
     private func stageResults(_ summary: WakeStageComparison) -> some View {
         let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Restedness by last sleep stage").font(palette.sectionFont).accessibilityAddTraits(.isHeader)
             Text("\(summary.matched) with a stage · \(summary.missing) missing")
                 .font(.subheadline.monospacedDigit()).foregroundStyle(palette.muted)
@@ -160,14 +160,18 @@ struct ComparePage: View {
                      : "Enable sleep stage logging to pair Apple Watch sleep stages with your check-ins.")
                     .font(.footnote).foregroundStyle(palette.muted)
             } else {
+                StageRestednessChart(summary: summary)
                 ForEach(summary.groups) { group in
                     DayBreakRule(palette: palette)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(group.stage.label).font(palette.choiceFont).foregroundStyle(palette.accent)
-                        Text("Median restedness: \(group.medianRestedness.formatted(format)) / 5 (\(group.count))")
+                        HStack(spacing: 8) {
+                            Circle().fill(palette.color(for: group.stage)).frame(width: 10, height: 10).accessibilityHidden(true)
+                            Text(group.stage.label).font(.subheadline.weight(.semibold))
+                        }
+                        Text("Median restedness: \(group.medianRestedness.formatted(format)) / 5 (\(StageRestednessChart.mornings(group.count)))")
                             .font(.subheadline.monospacedDigit())
                         if let score = group.medianScore {
-                            Text("Median Sleep Score: \(score.formatted(format)) / 100 (\(group.scoreCount))")
+                            Text("Median Sleep Score: \(score.formatted(format)) / 100 (\(StageRestednessChart.mornings(group.scoreCount)))")
                                 .font(.footnote.monospacedDigit()).foregroundStyle(palette.muted)
                         } else {
                             Text("No confirmed Sleep Scores").font(.footnote).foregroundStyle(palette.muted)
@@ -176,7 +180,7 @@ struct ComparePage: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("wake-stage-group-\(group.stage.rawValue)")
                 }
-                Text("Counts are mornings with that measure. Small groups can vary a lot; this doesn’t tell you what caused a rating.")
+                Text("Each count is the mornings behind that number. Small groups can vary a lot; this doesn’t tell you what caused a rating.")
                     .font(.footnote).foregroundStyle(palette.muted)
             }
         }

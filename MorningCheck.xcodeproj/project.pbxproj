@@ -19,6 +19,7 @@
 		39359F85A463A3742F2963E1 /* DayBreakDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5621BBFE67DF44514441012 /* DayBreakDesign.swift */; };
 		5DD427F222EF38A88C488805 /* MorningCheckCore in Frameworks */ = {isa = PBXBuildFile; productRef = D606BABDA6351E29174BC0F5 /* MorningCheckCore */; };
 		62D50409CE5A350EF11B9614 /* DBSleepSummaryBuilder.m in Sources */ = {isa = PBXBuildFile; fileRef = 969B3AD281E8B3C05E13EF3B /* DBSleepSummaryBuilder.m */; };
+		6391220C7D036FB76164DAE6 /* StageRestednessChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D892086A7F8CDD57AB772B /* StageRestednessChart.swift */; };
 		643252FC40F7F6AD4ED6EA6F /* SleepSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87A22A0F1CBBD791DA38F1B /* SleepSignal.swift */; };
 		66CEC6267EBE1FFD1DBCFA15 /* MorningCheckWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DCD3763A0EF985B6DA933F20 /* MorningCheckWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8055D334007359656626A035 /* PromptStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C594B35ABE1BCCEFFC390764 /* PromptStyle.swift */; };
@@ -82,6 +83,7 @@
 		23077C32CC95E7D0F59DD756 /* MorningCheckUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MorningCheckUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2356453F3561C78699364616 /* WatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
 		2422F4DC631FF94565BF25F8 /* WakeStagePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeStagePanel.swift; sourceTree = "<group>"; };
+		68D892086A7F8CDD57AB772B /* StageRestednessChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StageRestednessChart.swift; sourceTree = "<group>"; };
 		73CC28158286D70E587E0545 /* DayBreakBrand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayBreakBrand.swift; sourceTree = "<group>"; };
 		7CDE5323F5B4FC8A314F9E8C /* MorningCheckUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningCheckUITests.swift; sourceTree = "<group>"; };
 		890066CFEF2DAC50D67E447C /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 				1A2D74028E602350206AB563 /* SettingsPage.swift */,
 				0A69DAAC7577B3990894934D /* Shortcut.swift */,
 				C87A22A0F1CBBD791DA38F1B /* SleepSignal.swift */,
+				68D892086A7F8CDD57AB772B /* StageRestednessChart.swift */,
 				2422F4DC631FF94565BF25F8 /* WakeStagePanel.swift */,
 				795DB9FB323ED53D7A9F251F /* Engine */,
 			);
@@ -359,6 +362,7 @@
 				E92EF7D6EE9A0A577351A0E4 /* SettingsPage.swift in Sources */,
 				35CAA5C2DC1AD6B4BC51CB6B /* Shortcut.swift in Sources */,
 				643252FC40F7F6AD4ED6EA6F /* SleepSignal.swift in Sources */,
+				6391220C7D036FB76164DAE6 /* StageRestednessChart.swift in Sources */,
 				22AC8F7037D3C6858149BEB1 /* Thermocline.swift in Sources */,
 				192159B7BAE44FBA0C70C38A /* WakeStagePanel.swift in Sources */,
 			);
@@ -467,7 +471,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -543,7 +547,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
