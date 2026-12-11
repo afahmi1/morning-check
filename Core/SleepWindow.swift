@@ -109,6 +109,8 @@ public struct WakeStageComparison: Sendable {
         public let stage: SleepStage
         public let count: Int
         public let medianRestedness: Double
+        /// Mornings at each restedness level, lowest (1) first: five values that add up to `count`.
+        public let restednessCounts: [Int]
         public let scoreCount: Int
         public let medianScore: Double?
         public var id: SleepStage { stage }
@@ -129,8 +131,9 @@ public struct WakeStageComparison: Sendable {
         groups = SleepStage.allCases.compactMap { stage in
             guard let values = byStage[stage], let rest = Self.median(values.map(\.rested)) else { return nil }
             let scores = values.compactMap(\.score)
-            return Group(stage: stage, count: values.count, medianRestedness: rest, scoreCount: scores.count,
-                         medianScore: Self.median(scores))
+            let levels = Restedness.allCases.map { level in values.filter { $0.rested == level.rawValue }.count }
+            return Group(stage: stage, count: values.count, medianRestedness: rest, restednessCounts: levels,
+                         scoreCount: scores.count, medianScore: Self.median(scores))
         }
         matched = paired.count
         missing = rated.count - matched

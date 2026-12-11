@@ -16,6 +16,8 @@ struct DayBreakPalette {
     let caution: Color
     let destructive: Color
     let onAccent: Color
+    /// Chart series colors, in a fixed order. They stay the same when the accent changes.
+    let series: [Color]
 
     init(_ scheme: ColorScheme, appearance: DayBreakAppearance = .init()) {
         theme = appearance.theme
@@ -35,6 +37,8 @@ struct DayBreakPalette {
             steady = Thermocline.success
             caution = appearance.accent.spark(for: scheme)
             destructive = Thermocline.danger
+            // Thermocline's data series order: lead, macaw-mid, success.
+            series = [Thermocline.Accent.crown.color(for: scheme), Thermocline.macawMid, Thermocline.success]
         case .paperAsh:
             // The exact Paper and Ash colors from 330f44c.
             let dark = scheme == .dark
@@ -51,6 +55,9 @@ struct DayBreakPalette {
             steady = Self.color(dark ? 0xA3C997 : 0x39683E)
             caution = Self.color(dark ? 0xE0B25E : 0x80510F)
             destructive = Self.color(dark ? 0xFF9F9D : 0x9E3333)
+            // Paper's burnt orange and gold are close in hue. Green goes third, so the first and third
+            // series are the two furthest apart, as they are in Thermocline's order.
+            series = [accent, caution, steady]
         }
     }
 

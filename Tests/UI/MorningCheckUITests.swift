@@ -167,7 +167,7 @@ final class MorningCheckUITests: XCTestCase {
         let group = app.descendants(matching: .any)["wake-stage-group-rem"].firstMatch
         reveal(group, in: app)
         XCTAssertTrue(group.waitForExistence(timeout: 5))
-        XCTAssertTrue(group.label.contains("Median restedness: 3 / 5 (1)"), group.label)
+        XCTAssertTrue(group.label.contains("Median restedness: 3 / 5 (1 morning)"), group.label)
         XCTAssertTrue(group.label.contains("No confirmed Sleep Scores"), group.label)
         capture("Stage comparison (isolated test fixture)")
 
@@ -178,6 +178,54 @@ final class MorningCheckUITests: XCTestCase {
         history.tap()
         reveal(stage, in: app)
         XCTAssertTrue(stage.isHittable)
+    }
+
+    @MainActor
+    func testStageChartShowsTheSplitAndEachStagesRatings() {
+        let app = XCUIApplication()
+        // Hypothetical mornings in a disposable in-memory diary; no Health data and no personal ratings.
+        app.launchArguments = ["-isolated-ui-test", "-appearance-review-fixture"]
+        app.launchEnvironment["DAYBREAK_TEST_APPEARANCE_SUITE"] = "daybreak-tests-\(UUID().uuidString)"
+        app.launch()
+        app.buttons["workspace-compare"].tap()
+        let coverage = app.staticTexts["wake-stage-coverage"]
+        reveal(coverage, in: app)
+        XCTAssertTrue(coverage.waitForExistence(timeout: 5))
+        XCTAssertEqual(coverage.label, "12 with a stage · 2 missing")
+        let ring = app.descendants(matching: .any)["wake-stage-ring"].firstMatch
+        let dots = app.descendants(matching: .any)["wake-stage-distribution"].firstMatch
+        reveal(dots, in: app)
+        XCTAssertTrue(ring.exists, "The ring shows how the mornings divide between stages")
+        XCTAssertTrue(dots.exists, "The dot rows show the ratings behind each stage")
+        bringToTop(coverage, in: app)
+        capture("Stage chart (hypothetical mornings)")
+        // The numbers behind the drawing stay readable as text, with the count beside each one.
+        let core = app.descendants(matching: .any)["wake-stage-group-core"].firstMatch
+        let deep = app.descendants(matching: .any)["wake-stage-group-deep"].firstMatch
+        let rem = app.descendants(matching: .any)["wake-stage-group-rem"].firstMatch
+        reveal(rem, in: app)
+        XCTAssertTrue(core.label.contains("Median restedness: 3 / 5 (5 mornings)"), core.label)
+        XCTAssertTrue(core.label.contains("Median Sleep Score: 90 / 100 (5 mornings)"), core.label)
+        XCTAssertTrue(deep.label.contains("Median restedness: 2.5 / 5 (2 mornings)"), deep.label)
+        XCTAssertTrue(rem.label.contains("Median restedness: 4 / 5 (5 mornings)"), rem.label)
+        XCTAssertTrue(rem.label.contains("Median Sleep Score: 86.5 / 100 (4 mornings)"), rem.label)
+        capture("Stage medians (hypothetical mornings)")
+
+        // The original theme draws the same chart with its own colors.
+        app.buttons["Settings"].tap()
+        let row = app.buttons["appearance-settings"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let classic = app.buttons["theme-paperAsh"]
+        XCTAssertTrue(classic.waitForExistence(timeout: 5))
+        classic.tap()
+        app.navigationBars["Appearance"].buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        reveal(dots, in: app)
+        XCTAssertTrue(ring.exists)
+        XCTAssertTrue(dots.exists)
+        bringToTop(coverage, in: app)
+        capture("Stage chart in Paper & Ash (hypothetical mornings)")
     }
 
     @MainActor
@@ -283,6 +331,16 @@ final class MorningCheckUITests: XCTestCase {
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<4 where !element.isHittable { app.swipeUp() }
+    }
+
+    /// Scrolls so the element sits just under the header, so a screenshot shows what follows it.
+    @MainActor
+    private func bringToTop(_ element: XCUIElement, in app: XCUIApplication) {
+        guard element.exists else { return }
+        for _ in 0..<4 where !element.isHittable { app.swipeDown() }
+        let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
     @MainActor
